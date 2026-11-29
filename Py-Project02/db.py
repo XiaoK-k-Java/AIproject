@@ -1,10 +1,9 @@
 from datetime import datetime
-from sqlalchemy import Integer, String, DateTime
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
-from sqlalchemy.orm import Mapped, mapped_column, DeclarativeBase, declarative_base
+from sqlalchemy import Integer, String, DateTime, create_engine
+from sqlalchemy.orm import Mapped, mapped_column, DeclarativeBase, declarative_base, sessionmaker
 
 # 1. 创建引擎(支持异步操作)
-engine = create_async_engine("mysql+aiomysql://root:1234@localhost:3306/ai_partner_db?charset=utf8mb4", echo=True)
+engine = create_engine("mysql+pymysql://root:1006@localhost:3306/ai_partner_db?charset=utf8mb4", echo=True)
 
 # 2. 声明模型类
 Base = declarative_base()
@@ -52,5 +51,5 @@ class AiMessage(Base):
         return f"AiMessage(id={self.id}, session_id={self.session_id}, role={self.role}, content={self.content}, create_time={self.create_time})"
 
 # 3. 会话工厂(支持异步操作)
-session_factory = async_sessionmaker(engine)
+sessionFactory = sessionmaker(bind = engine)
 
