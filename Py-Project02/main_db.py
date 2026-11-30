@@ -4,10 +4,11 @@ import logging
 from datetime import datetime
 from typing import Any
 
-from fastapi import FastAPI,Request
+from fastapi import FastAPI, Request, Depends
 from fastapi.encoders import jsonable_encoder
 from openai import OpenAI
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 from starlette.responses import FileResponse, JSONResponse
 from starlette.staticfiles import StaticFiles
 from db import sessionFactory, AiPreset
@@ -77,6 +78,11 @@ SYSTEM_PROMPT = """
     你必须严格遵守上述规则来回复用户。
 """
 
+def get_session():
+    session = sessionFactory()
+    return session
+
+
 
 # 定义路径操作函数（路由函数）
 @app.get("/")
@@ -87,7 +93,7 @@ def root():
 
 # 加载伴侣预设信息
 @app.get("/api/presets", summary="加载伴侣预设信息列表")
-async def load_presets() -> ApiResponse:
+async def load_presets(session: Session = Depends(get_session)) -> ApiResponse:
     logging.info("加载伴侣预设信息")
 
     # # 判读文件是否村子，如果不存在直接报错
@@ -97,10 +103,6 @@ async def load_presets() -> ApiResponse:
     # # 读取文件
     # with open(PRESETS_FILE_PATH, 'r', encoding="UTF-8") as f:
     #     presets_list = json.load(f)
-
-
-    #获取会话对象 session
-    session =sessionFactory()
 
     #执行查询语句
     p_list = session.query(AiPreset).order_by(AiPreset.sort_order.asc()).all()
