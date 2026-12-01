@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from starlette.responses import FileResponse, JSONResponse
 from starlette.staticfiles import StaticFiles
-from db import sessionFactory, AiPreset, AiSession
+from db import sessionFactory, AiPreset, AiSession, AiMessage
 
 #日志
 logging.basicConfig(
@@ -120,8 +120,8 @@ async def load_presets(session: Session = Depends(get_session)) -> ApiResponse:
     p_list = session.query(AiPreset).order_by(AiPreset.sort_order.asc()).all()
     presets_list = jsonable_encoder(p_list)
 
-    #释放资源
-    session.close()
+    # #释放资源
+    # session.close()
 
     # 返回数据
     return ApiResponse(code=200, message="伴侣预设模板加载成功", data=presets_list)
@@ -237,17 +237,27 @@ async def load_sessions(session: Session = Depends(get_session)) -> ApiResponse:
 
 #加载指定会话
 @app.get("/api/sessions/{session_name}")
-async def load_session(session_name:str) -> ApiResponse:
+async def load_session(session_name:str, session: Session = Depends(get_session)) -> ApiResponse:
     logging.info(f"加载指定会话,{session_name}")
 
-    #获取文件路径
-    session_file_name = get_session_file_name(session_name)
-    #判断文件是否存在
-    if not os.path.exists(session_file_name):
-        return ApiResponse(code=500,message="指定会话不存在", data=None)
+    # #获取文件路径
+    # session_file_name = get_session_file_name(session_name)
+    # #判断文件是否存在
+    # if not os.path.exists(session_file_name):
+    #     return ApiResponse(code=500,message="指定会话不存在", data=None)
+    #
+    # with open(session_file_name, "r", encoding="UTF-8") as f:
+    #     session_data=json.load(f)
+    #根据sessioon_name查询基本数据
+    ai_session = session.query(AiSession).filter(AiSession.session_name == session_name).one()
+    ai_messages = session.query(AiMessage).filter(AiMessage.session_id == ai_session.id).all()
 
-    with open(session_file_name, "r", encoding="UTF-8") as f:
-        session_data=json.load(f)
+    session_data = {
+        "nick_name": ai_session.nick_name,
+        "nature": ai_session.nature,
+        "session_name": ai_session.session_name,
+        "messages": [{"role":m.role,"content":m.content} for m in ai_messages]
+    }
 
     return ApiResponse(code=200,message="加载指定会话成功", data=session_data)
 
