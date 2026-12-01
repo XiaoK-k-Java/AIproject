@@ -78,9 +78,19 @@ SYSTEM_PROMPT = """
     你必须严格遵守上述规则来回复用户。
 """
 
+#return: 直接结束函数，并返回数据
+#yield: 生成器，让函数暂停，并返回一个值，下次调用时从暂停处继续执行
+
 def get_session():
     session = sessionFactory()
-    return session
+    try:
+        yield session
+        session.commit()
+    except Exception as e:
+        session.rollback()
+    finally:
+        session.close()
+
 
 
 
