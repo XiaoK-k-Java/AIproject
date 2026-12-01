@@ -108,14 +108,6 @@ def root():
 async def load_presets(session: Session = Depends(get_session)) -> ApiResponse:
     logging.info("加载伴侣预设信息")
 
-    # # 判读文件是否村子，如果不存在直接报错
-    # if not os.path.exists('static'):
-    #     return ApiResponse(code=500, message="伴侣预设模板文件不存在", data=None)
-    #
-    # # 读取文件
-    # with open(PRESETS_FILE_PATH, 'r', encoding="UTF-8") as f:
-    #     presets_list = json.load(f)
-
     #执行查询语句
     p_list = session.query(AiPreset).order_by(AiPreset.sort_order.asc()).all()
     presets_list = jsonable_encoder(p_list)
@@ -155,13 +147,14 @@ async def create_sessinon(request: CreateSessionModel , session: Session = Depen
 
 # 与AI大模型交互
 @app.post("/api/chat", summary="与AI大模型交互")
-async def chat(request: ChatRequestModel) -> ApiResponse:
+async def chat(request: ChatRequestModel, session: Session = Depends(get_session)) -> ApiResponse:
     logging.info(f"与AI大模型交互,{request.session_name} - {request.message} - {request.nick_name} - {request.nature}")
 
-    #加载会话文件
-    session_file_name = get_session_file_name(request.session_name)
-    with open(session_file_name, "r", encoding="UTF-8") as f:
-        session_data = json.load(f)
+    #获取会话消息列表
+    ai_session = session.query(AiSession).filter(AiSession.session_name == request.session_name).one()
+    ai_messages = session.query(AiMessage).filter(AiMessage.session_id == ai_session.id).all()
+
+    history_messages = [{"role": m.role, "content": m.content} for m in ai_messages]
 
     # 组装系统提示词
     system_prompt = SYSTEM_PROMPT % (request.nick_name, request.nature)
@@ -170,7 +163,7 @@ async def chat(request: ChatRequestModel) -> ApiResponse:
     messages = [
         {"role": "system", "content": system_prompt},
     ]
-    for msg in session_data["messages"]:
+    for msg in history_messages["messages"]:
         messages.append(msg)
     messages.append({"role": "user", "content": request.message})
 
@@ -190,16 +183,12 @@ async def chat(request: ChatRequestModel) -> ApiResponse:
 
     logging.info(f"<----- AI大模型响应回来的消息:{ai_response}")
 
-    #更新消息列表
-    messages.pop(0)   #删除列表中的第一条消息---系统提示词
-    messages.append({"role": "assistant", "content": ai_response})
-    session_data["messages"] = messages
-    session_data["nick_name"] = request.nick_name
-    session_data["nature"] = request.nature
+    #插入消息
+    session.add(AiMessage(session_id=ai_session.id, role="user", content=request.message,create_time=datetime.now()))
+    session.add(AiMessage(session_id=ai_session.id, role="assistant", content=ai_response, create_time=datetime.now()))
 
-    #将更新后的消息列表保存到文件中
-    with open(session_file_name, "w", encoding="UTF-8") as f:
-        json.dump(session_data, f, ensure_ascii=False, indent=2)
+    #更新昵称和性格
+    session.query(AiSession).filter(AiSession.id == ai_session.id).update({"nick_name": request.nick_name, "nature": request.nature, "update_time": datetime.now()})
 
     return ApiResponse(code=200, message="操作成功", data=ai_response)
 
