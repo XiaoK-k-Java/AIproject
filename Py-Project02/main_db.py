@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from starlette.responses import FileResponse, JSONResponse
 from starlette.staticfiles import StaticFiles
-from db import sessionFactory, AiPreset
+from db import sessionFactory, AiPreset, AiSession
 
 #日志
 logging.basicConfig(
@@ -88,6 +88,8 @@ def get_session():
         session.commit()
     except Exception as e:
         session.rollback()
+        print("=====DB 捕获原始异常=====", repr(e))
+        raise
     finally:
         session.close()
 
@@ -138,21 +140,26 @@ def get_session_file_name(session_name):
 
 # 创建会话
 @app.post("/api/sessions", summary="创建会话")
-async def create_sessinon(request: CreateSessionModel) -> ApiResponse:
+async def create_sessinon(request: CreateSessionModel , session: Session = Depends(get_session)) -> ApiResponse:
     logging.info(f"创建会话,{request.nick_name}:{request.nature}")
     # 生成会话名称-->当前时间
     session_name = generate_session_name()
 
-    # 将该会话的数据信息保存到文件中
-    session_data = {
-        "session_name": session_name,
-        "nick_name": request.nick_name,
-        "nature": request.nature,
-        "messages": []
-    }
+    # # 将该会话的数据信息保存到文件中
+    # session_data = {
+    #     "session_name": session_name,
+    #     "nick_name": request.nick_name,
+    #     "nature": request.nature,
+    #     "messages": []
+    # }
+    #
+    # with open(get_session_file_name(session_name), "w", encoding="UTF-8") as f:
+    #     json.dump(session_data, f, ensure_ascii=False, indent=4)
 
-    with open(get_session_file_name(session_name), "w", encoding="UTF-8") as f:
-        json.dump(session_data, f, ensure_ascii=False, indent=4)
+    #网数据库中插入一条数据
+    session.add(AiSession(session_name=session_name, nick_name=request.nick_name, nature=request.nature,
+                         create_time=datetime.now(), update_time=datetime.now()))
+
 
     return ApiResponse(code=200, message="创建会话成功", data=session_name)
 
@@ -278,4 +285,4 @@ async def exception_handler(request: Request, exc: Exception):   #request 封装
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=8080)
+    uvicorn.run(app, host="0.0.0.0", port=8000)
