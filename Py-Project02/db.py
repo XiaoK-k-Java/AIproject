@@ -53,3 +53,13 @@ class AiMessage(Base):
 # 3. 会话工厂(支持异步操作)
 sessionFactory = sessionmaker(bind = engine)
 
+# 4. 获取会话对象session
+async def get_session():
+    session = sessionFactory()
+    try:
+        yield session  #暂停函数,返回session
+    except Exception as e:
+        await session.rollback()
+        raise
+    finally:
+        await session.close()

@@ -163,7 +163,7 @@ async def chat(request: ChatRequestModel, session: Session = Depends(get_session
     messages = [
         {"role": "system", "content": system_prompt},
     ]
-    for msg in history_messages["messages"]:
+    for msg in history_messages:
         messages.append(msg)
     messages.append({"role": "user", "content": request.message})
 
@@ -207,7 +207,7 @@ async def load_sessions(session: Session = Depends(get_session)) -> ApiResponse:
 
 
 #加载指定会话
-@app.get("/api/sessions/{session_name}")
+@app.get("/api/session/{session_name}")
 async def load_session(session_name:str, session: Session = Depends(get_session)) -> ApiResponse:
     logging.info(f"加载指定会话,{session_name}")
 
