@@ -217,17 +217,20 @@ async def chat(request: ChatRequestModel) -> ApiResponse:
 
 #加载历史会话列表
 @app.get("/api/sessions",summary="加载历史会话列表")
-async def load_sessions() -> ApiResponse:
+async def load_sessions(session: Session = Depends(get_session)) -> ApiResponse:
     logging.info("加载历史会话列表")
 
-    session_list=[]
-
-    file_list = os.listdir(SESSION_DIR)#把文件下的文件名存进去
-    for file_name in file_list:
-        session_list.append(file_name[:-5])
-
-    #按照最新的时间进行排序
-    session_list.sort(reverse=True)
+    # session_list=[]
+    #
+    # file_list = os.listdir(SESSION_DIR)#把文件下的文件名存进去
+    # for file_name in file_list:
+    #     session_list.append(file_name[:-5])
+    #
+    # #按照最新的时间进行排序
+    # session_list.sort(reverse=True)
+    #查询所有历史会话列表
+    session_row_list = session.query(AiSession.session_name).order_by(AiSession.create_time.desc()).all()
+    session_list = [row[0] for row in session_row_list]
 
     return ApiResponse(code=200,message="加载历史会话列表成功", data=session_list)
 
