@@ -145,18 +145,7 @@ async def create_sessinon(request: CreateSessionModel , session: Session = Depen
     # 生成会话名称-->当前时间
     session_name = generate_session_name()
 
-    # # 将该会话的数据信息保存到文件中
-    # session_data = {
-    #     "session_name": session_name,
-    #     "nick_name": request.nick_name,
-    #     "nature": request.nature,
-    #     "messages": []
-    # }
-    #
-    # with open(get_session_file_name(session_name), "w", encoding="UTF-8") as f:
-    #     json.dump(session_data, f, ensure_ascii=False, indent=4)
-
-    #网数据库中插入一条数据
+    #往数据库中插入一条数据
     session.add(AiSession(session_name=session_name, nick_name=request.nick_name, nature=request.nature,
                          create_time=datetime.now(), update_time=datetime.now()))
 
@@ -220,14 +209,7 @@ async def chat(request: ChatRequestModel) -> ApiResponse:
 async def load_sessions(session: Session = Depends(get_session)) -> ApiResponse:
     logging.info("加载历史会话列表")
 
-    # session_list=[]
-    #
-    # file_list = os.listdir(SESSION_DIR)#把文件下的文件名存进去
-    # for file_name in file_list:
-    #     session_list.append(file_name[:-5])
-    #
-    # #按照最新的时间进行排序
-    # session_list.sort(reverse=True)
+
     #查询所有历史会话列表
     session_row_list = session.query(AiSession.session_name).order_by(AiSession.create_time.desc()).all()
     session_list = [row[0] for row in session_row_list]
@@ -240,14 +222,6 @@ async def load_sessions(session: Session = Depends(get_session)) -> ApiResponse:
 async def load_session(session_name:str, session: Session = Depends(get_session)) -> ApiResponse:
     logging.info(f"加载指定会话,{session_name}")
 
-    # #获取文件路径
-    # session_file_name = get_session_file_name(session_name)
-    # #判断文件是否存在
-    # if not os.path.exists(session_file_name):
-    #     return ApiResponse(code=500,message="指定会话不存在", data=None)
-    #
-    # with open(session_file_name, "r", encoding="UTF-8") as f:
-    #     session_data=json.load(f)
     #根据sessioon_name查询基本数据
     ai_session = session.query(AiSession).filter(AiSession.session_name == session_name).one()
     ai_messages = session.query(AiMessage).filter(AiMessage.session_id == ai_session.id).all()
@@ -264,17 +238,15 @@ async def load_session(session_name:str, session: Session = Depends(get_session)
 
 #删除指定会话
 @app.delete("/api/sessions/{session_name}")
-async def delete_session(session_name:str) -> ApiResponse:
+async def delete_session(session_name:str, session: Session = Depends(get_session)) -> ApiResponse:
     logging.info("删除指定会话")
 
-    session_file_name = get_session_file_name(session_name)
+    #先删除会话基本信息
+    ai_session = session.query(AiSession).filter(AiSession.session_name == session_name).one()
+    session.query(AiSession).filter(AiSession.session_name == session_name).delete()
 
-    #判断文件是否存在
-    if not os.path.exists(session_file_name):
-        return ApiResponse(code=500,message="指定会话不存在", data=None)
-
-    #删除指定路径的文件
-    os.remove(session_file_name)
+    #删除会话的消息数据，根据id
+    session.query(AiMessage).filter(AiMessage.session_id == ai_session.id).delete()
 
     return ApiResponse(code=200,message="删除指定会话成功", data=None)
 
